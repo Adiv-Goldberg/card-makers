@@ -1,0 +1,1190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PNPMaker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <style>
+        .dot-grid {
+            background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
+            background-size: 24px 24px;
+        }
+        /* Custom scrollbar for better aesthetics */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        .hide-arrows::-webkit-outer-spin-button, .hide-arrows::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+        .hide-arrows { -moz-appearance: textfield; }
+    </style>
+</head>
+<body class="h-screen flex flex-col bg-slate-50 overflow-hidden text-slate-800 font-sans">
+
+    <header class="h-14 bg-white border-b border-slate-200 flex items-center justify-between px-4 sm:px-6 shrink-0 z-20 shadow-sm relative">
+        <div class="flex items-center gap-3">
+            <div class="w-8 h-8 bg-blue-600 text-white rounded-lg flex items-center justify-center shadow-inner font-bold text-lg">
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="9" y1="3" x2="9" y2="21"></line></svg>
+            </div>
+            <input type="text" id="project-name" value="Untitled Project" class="text-lg font-extrabold tracking-tight text-slate-900 bg-transparent border-b border-transparent hover:border-slate-300 focus:border-blue-500 focus:outline-none transition-colors w-48 truncate placeholder:text-slate-400">
+            
+            <div id="status-toast" class="ml-4 bg-blue-50 text-blue-600 px-3 py-1 rounded-full text-xs font-bold opacity-0 transition-opacity duration-300">
+                Ready
+            </div>
+        </div>
+        <div class="flex items-center gap-3">
+            <select id="unit-selector" class="h-8 text-sm border-slate-200 rounded-lg bg-slate-50 focus:ring-blue-500 font-medium px-2">
+                <option value="in">Inches (in)</option>
+                <option value="mm">Millimeters (mm)</option>
+                <option value="cm">Centimeters (cm)</option>
+                <option value="px">Pixels (px)</option>
+            </select>
+            <div class="w-px h-5 bg-slate-200 mx-1"></div>
+            <button id="btn-load" class="text-sm font-semibold text-slate-600 hover:text-blue-600 transition px-2">Load Project</button>
+            <button id="btn-save" class="text-sm font-semibold text-slate-600 hover:text-blue-600 transition px-2">Save Project</button>
+            <input type="file" id="file-load-project" accept=".pnp,.json" class="hidden">
+            <button id="btn-open-export" class="ml-2 h-8 px-4 bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold rounded-lg shadow-sm transition flex items-center gap-2">
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                Export...
+            </button>
+        </div>
+    </header>
+
+    <div class="flex-1 flex overflow-hidden relative">
+        
+        <!-- Sidebar -->
+        <aside class="w-80 bg-white border-r border-slate-200 flex flex-col z-10 shrink-0 shadow-[4px_0_24px_rgba(0,0,0,0.02)]">
+            
+            <!-- Global Config -->
+            <div class="p-3 border-b border-slate-100 bg-slate-50">
+                <div class="flex items-center justify-between mb-2">
+                    <h3 class="text-[10px] font-black text-slate-400 uppercase tracking-wider">Global Document Settings</h3>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="flex items-center text-[9px] font-bold text-slate-500 uppercase mb-0.5">
+                            Page Margin
+                            <svg onclick="showInfoModal('Page Margin', 'The blank white space around the edge of the printed page.')" xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="inline-block ml-1 text-slate-400 hover:text-slate-600 cursor-help"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4"></path><path d="M12 8h.01"></path></svg>
+                        </label>
+                        <input type="number" id="global-margin" value="0.25" step="0.05" class="w-full bg-white border border-slate-200 rounded px-1.5 py-1 text-xs font-medium focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500">
+                    </div>
+                    <div>
+                        <label class="flex items-center text-[9px] font-bold text-slate-500 uppercase mb-0.5">
+                            Bleed Extent
+                            <svg onclick="showInfoModal('Bleed Extent', 'Extra background color extending past the cut line to prevent white edges when cutting.')" xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="inline-block ml-1 text-slate-400 hover:text-slate-600 cursor-help"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4"></path><path d="M12 8h.01"></path></svg>
+                        </label>
+                        <input type="number" id="global-bleed" value="0.125" step="0.05" class="w-full bg-white border border-slate-200 rounded px-1.5 py-1 text-xs font-medium focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Asset Actions -->
+            <div class="p-3 border-b border-slate-100 flex items-center gap-2 bg-white">
+                <button id="btn-add-files" class="flex-1 py-1.5 border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-600 rounded text-[11px] font-bold transition flex items-center justify-center gap-1.5 border-dashed">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="12" y1="18" x2="12" y2="12"></line><line x1="9" y1="15" x2="15" y2="15"></line></svg>
+                    Add Files
+                </button>
+                <button id="btn-add-folder" class="flex-1 py-1.5 border border-purple-200 bg-purple-50 hover:bg-purple-100 text-purple-600 rounded text-[11px] font-bold transition flex items-center justify-center gap-1.5 border-dashed">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path><line x1="12" y1="11" x2="12" y2="17"></line><line x1="9" y1="14" x2="15" y2="14"></line></svg>
+                    Add Folder
+                </button>
+                <input type="file" id="file-input" multiple accept="image/*" class="hidden">
+                <input type="file" id="folder-input" webkitdirectory directory multiple class="hidden">
+            </div>
+
+            <!-- Groups List -->
+            <div class="flex-1 overflow-y-auto p-3 flex flex-col gap-3 bg-slate-50" id="groups-container">
+            </div>
+        </aside>
+
+        <!-- Canvas Area -->
+        <main class="flex-1 relative overflow-hidden bg-[#e2e8f0] dot-grid" id="main-container">
+            
+            <!-- Drag Overlay -->
+            <div id="drag-overlay" class="absolute inset-0 bg-blue-600/90 backdrop-blur-sm z-50 hidden flex-col items-center justify-center text-white border-8 border-blue-400 transition-all">
+                <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="mb-4 animate-bounce"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                <h2 class="text-3xl font-black tracking-tight">Drop files or folders here</h2>
+                <p class="text-blue-200 mt-2 font-medium text-lg">Groups will be created automatically.</p>
+            </div>
+
+            <!-- Scroll Area for PDF Pages -->
+            <div id="scroll-area" class="absolute inset-0 overflow-auto outline-none py-10 px-4 flex flex-col items-center">
+                <!-- Wrapper for scaling -->
+                <div id="canvas-wrapper" class="relative flex flex-col gap-10 origin-top items-center transition-transform duration-100 ease-out">
+                    <!-- Canvases injected here -->
+                </div>
+            </div>
+
+            <!-- Floating Tool Bar -->
+            <div class="absolute bottom-6 left-1/2 -translate-x-1/2 bg-white/95 backdrop-blur border border-slate-200 shadow-xl rounded-2xl p-1.5 flex items-center gap-2 z-20">
+                <button id="btn-view-front" class="px-4 py-1.5 rounded-xl text-sm font-bold bg-blue-600 text-white shadow-sm transition">Front</button>
+                <button id="btn-view-back" class="px-4 py-1.5 rounded-xl text-sm font-bold text-slate-500 hover:bg-slate-100 transition">Back</button>
+                <div class="w-px h-6 bg-slate-200 mx-1"></div>
+                <div class="flex items-center gap-1 text-xs font-bold text-slate-600 px-2 min-w-[100px] justify-center">
+                    Page <input type="number" id="page-input" value="0" min="1" class="w-10 text-center border border-slate-200 rounded hide-arrows focus:ring-1 focus:ring-blue-500 outline-none bg-slate-50 transition-all"> / <span id="page-total">0</span>
+                </div>
+                <div class="w-px h-6 bg-slate-200 mx-1"></div>
+                <div class="flex items-center">
+                    <button id="btn-zoom-out" class="w-8 h-8 flex items-center justify-center text-slate-500 hover:bg-slate-100 rounded-lg transition"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line></svg></button>
+                    <div id="zoom-label" class="text-xs font-bold w-12 text-center text-slate-600">100%</div>
+                    <button id="btn-zoom-in" class="w-8 h-8 flex items-center justify-center text-slate-500 hover:bg-slate-100 rounded-lg transition"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg></button>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Export Modal -->
+    <div id="modal-export" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[100] hidden flex items-center justify-center">
+        <div class="bg-white rounded-2xl shadow-2xl p-6 w-[400px] border border-slate-200 transform scale-95 opacity-0 transition-all duration-200" id="modal-export-content">
+            <h2 class="text-xl font-black text-slate-900 mb-1">Export PDF</h2>
+            <p class="text-sm text-slate-500 mb-6 font-medium">Configure your print-and-play files.</p>
+            
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Project Name</label>
+                    <input type="text" id="export-filename" value="MyCardDeck" class="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm font-medium focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500">
+                </div>
+                <div class="flex gap-4">
+                    <label class="flex items-center gap-2 cursor-pointer">
+                        <input type="checkbox" id="export-front" checked class="w-4 h-4 text-blue-600 rounded border-slate-300 focus:ring-blue-500">
+                        <span class="text-sm font-bold text-slate-700">Include Fronts</span>
+                    </label>
+                    <label class="flex items-center gap-2 cursor-pointer">
+                        <input type="checkbox" id="export-back" checked class="w-4 h-4 text-blue-600 rounded border-slate-300 focus:ring-blue-500">
+                        <span class="text-sm font-bold text-slate-700">Include Backs</span>
+                    </label>
+                </div>
+            </div>
+
+            <div class="flex justify-end gap-2 mt-8">
+                <button id="btn-cancel-export" class="px-4 py-2 rounded-lg text-sm font-bold text-slate-600 hover:bg-slate-100 transition">Cancel</button>
+                <button id="btn-confirm-export" class="px-4 py-2 rounded-lg text-sm font-bold bg-slate-900 text-white hover:bg-slate-800 shadow-sm transition">Generate PDFs</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Info Modal -->
+    <div id="modal-info" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[200] hidden flex items-center justify-center p-6">
+        <div class="bg-white rounded-2xl shadow-xl p-6 w-full max-w-xs border border-slate-200 transform scale-95 opacity-0 transition-all duration-200" id="modal-info-content">
+            <h3 class="text-lg font-black text-slate-900 mb-2" id="info-title">Title</h3>
+            <p class="text-sm text-slate-600 font-medium mb-6" id="info-desc">Description goes here.</p>
+            <button onclick="closeInfoModal()" class="w-full px-4 py-2 rounded-lg text-sm font-bold bg-slate-100 text-slate-800 hover:bg-slate-200 transition">Got it</button>
+        </div>
+    </div>
+
+    <!-- Folder Modal -->
+    <div id="modal-folder" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[120] hidden flex items-center justify-center p-6">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-4xl max-h-[85vh] flex flex-col border border-slate-200 transform scale-95 opacity-0 transition-all duration-200" id="modal-folder-content">
+            <!-- Header -->
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50 rounded-t-2xl shrink-0">
+                <div>
+                    <h2 class="text-xl font-black text-slate-900" id="folder-modal-title">Folder Name</h2>
+                    <p class="text-xs font-bold text-slate-500" id="folder-modal-count">0 images</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button id="btn-folder-add" class="px-3 py-1.5 bg-blue-50 text-blue-600 hover:bg-blue-100 font-bold text-xs rounded-lg transition border border-blue-200 flex items-center gap-1">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                        Add Images
+                    </button>
+                    <input type="file" id="folder-add-input" multiple accept="image/*" class="hidden">
+                    <button id="btn-close-folder" class="p-1.5 text-slate-400 hover:text-slate-600 hover:bg-slate-200 rounded-lg transition">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                    </button>
+                </div>
+            </div>
+            <!-- Grid -->
+            <div class="flex-1 overflow-y-auto p-6 bg-slate-100/50 rounded-b-2xl">
+                <div id="folder-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+                    <!-- Cards injected here -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Extract Modal -->
+    <div id="modal-extract" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[150] hidden flex items-center justify-center p-6">
+        <div class="bg-white rounded-2xl shadow-2xl p-6 w-full max-w-sm border border-slate-200 transform scale-95 opacity-0 transition-all duration-200" id="modal-extract-content">
+            <h2 class="text-lg font-black text-slate-900 mb-4">Extract Image</h2>
+            <div class="space-y-4">
+                <label class="flex items-center gap-2 cursor-pointer">
+                    <input type="radio" name="extract_target" value="new" checked class="text-blue-600 focus:ring-blue-500" onchange="document.getElementById('extract-new-name').disabled = false; document.getElementById('extract-existing-sel').disabled = true;">
+                    <span class="text-sm font-bold text-slate-700">New Group</span>
+                </label>
+                <input type="text" id="extract-new-name" class="w-full border border-slate-200 rounded px-3 py-2 text-sm focus:border-blue-500 outline-none" placeholder="Group Name">
+
+                <label class="flex items-center gap-2 cursor-pointer mt-2">
+                    <input type="radio" name="extract_target" value="existing" class="text-blue-600 focus:ring-blue-500" onchange="document.getElementById('extract-new-name').disabled = true; document.getElementById('extract-existing-sel').disabled = false;">
+                    <span class="text-sm font-bold text-slate-700">Existing Group</span>
+                </label>
+                <select id="extract-existing-sel" disabled class="w-full border border-slate-200 rounded px-3 py-2 text-sm focus:border-blue-500 outline-none disabled:opacity-50">
+                </select>
+            </div>
+            <div class="flex justify-end gap-2 mt-6">
+                <button onclick="closeExtractModal()" class="px-4 py-2 rounded-lg text-sm font-bold text-slate-600 hover:bg-slate-100 transition">Cancel</button>
+                <button onclick="confirmExtract()" class="px-4 py-2 rounded-lg text-sm font-bold bg-blue-600 text-white hover:bg-blue-700 shadow-sm transition">Extract</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // State Variables
+        let groups = {};
+        let globalConfig = { margin: 0.25, bleedExtent: 0.125 };
+        let previewSide = 'front';
+        let zoom = 1.0;
+        let activeFolderId = null;
+        let currentUnit = 'in';
+
+        // Constants
+        const CSS_DPI = 96;
+        const PAGE_W_IN = 8.5;
+        const PAGE_H_IN = 11;
+
+        // UI Elements Cache
+        const ui = {};
+
+        document.addEventListener('DOMContentLoaded', () => {
+            // Map Elements
+            ui.groupsContainer = document.getElementById('groups-container');
+            ui.wrapper = document.getElementById('canvas-wrapper');
+            ui.scrollArea = document.getElementById('scroll-area');
+            ui.toast = document.getElementById('status-toast');
+            ui.unitSelector = document.getElementById('unit-selector');
+            ui.pageInput = document.getElementById('page-input');
+            ui.pageTotal = document.getElementById('page-total');
+            ui.zoomLabel = document.getElementById('zoom-label');
+            
+            // Inputs
+            ui.globalMargin = document.getElementById('global-margin');
+            ui.globalBleed = document.getElementById('global-bleed');
+            
+            // Modals
+            ui.modalExport = document.getElementById('modal-export');
+            ui.modalExportContent = document.getElementById('modal-export-content');
+            ui.modalFolder = document.getElementById('modal-folder');
+            ui.modalFolderContent = document.getElementById('modal-folder-content');
+
+            // Bind Global Settings
+            ui.globalMargin.addEventListener('change', (e) => { globalConfig.margin = convertToInches(parseFloat(e.target.value)); updatePreview(); });
+            ui.globalBleed.addEventListener('change', (e) => { globalConfig.bleedExtent = convertToInches(parseFloat(e.target.value)); updatePreview(); });
+            ui.unitSelector.addEventListener('change', (e) => { currentUnit = e.target.value; renderSidebar(); });
+
+            // Bind Toolbar
+            document.getElementById('btn-view-front').addEventListener('click', () => setPreviewSide('front'));
+            document.getElementById('btn-view-back').addEventListener('click', () => setPreviewSide('back'));
+            document.getElementById('btn-zoom-in').addEventListener('click', zoomIn);
+            document.getElementById('btn-zoom-out').addEventListener('click', zoomOut);
+
+            // Bind Page Navigator Input
+            ui.pageInput.addEventListener('change', navigateToPage);
+            ui.pageInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') navigateToPage(e); });
+
+            // Bind Scroll for Page Indicator
+            ui.scrollArea.addEventListener('scroll', updatePageIndicator);
+
+            // Bind Save/Load
+            document.getElementById('btn-save').addEventListener('click', saveProject);
+            document.getElementById('btn-load').addEventListener('click', () => document.getElementById('file-load-project').click());
+            document.getElementById('file-load-project').addEventListener('change', loadProject);
+
+            // Bind File Adders
+            document.getElementById('btn-add-files').addEventListener('click', () => document.getElementById('file-input').click());
+            document.getElementById('btn-add-folder').addEventListener('click', () => document.getElementById('folder-input').click());
+            document.getElementById('file-input').addEventListener('change', handleFileInput);
+            document.getElementById('folder-input').addEventListener('change', handleFolderInput);
+
+            // Bind Export Modal
+            document.getElementById('btn-open-export').addEventListener('click', openExportModal);
+            document.getElementById('btn-cancel-export').addEventListener('click', closeExportModal);
+            document.getElementById('btn-confirm-export').addEventListener('click', generatePDFs);
+
+            // Bind Folder Modal
+            document.getElementById('btn-close-folder').addEventListener('click', closeFolderModal);
+            document.getElementById('btn-folder-add').addEventListener('click', () => document.getElementById('folder-add-input').click());
+            document.getElementById('folder-add-input').addEventListener('change', handleFolderAddImages);
+
+            // Drag and Drop
+            setupDragAndDrop();
+
+            // Initial Render
+            fitToScreen();
+        });
+
+        // --- STREAMING_CHUNK:Utility Functions ---
+        function generateId() { return Math.random().toString(36).substr(2, 9); }
+        
+        function showToast(msg) {
+            ui.toast.innerText = msg;
+            ui.toast.classList.remove('opacity-0');
+            setTimeout(() => ui.toast.classList.add('opacity-0'), 2000);
+        }
+
+        window.showInfoModal = function(title, desc) {
+            document.getElementById('info-title').innerText = title;
+            document.getElementById('info-desc').innerText = desc;
+            const modal = document.getElementById('modal-info');
+            const content = document.getElementById('modal-info-content');
+            modal.classList.remove('hidden');
+            setTimeout(() => {
+                content.classList.remove('scale-95', 'opacity-0');
+                content.classList.add('scale-100', 'opacity-100');
+            }, 10);
+        };
+
+        window.closeInfoModal = function() {
+            const modal = document.getElementById('modal-info');
+            const content = document.getElementById('modal-info-content');
+            content.classList.remove('scale-100', 'opacity-100');
+            content.classList.add('scale-95', 'opacity-0');
+            setTimeout(() => modal.classList.add('hidden'), 200);
+        };
+
+        // Unit Conversion (Base unit is Inches internally)
+        const getUnitMult = () => {
+            if(currentUnit === 'mm') return 25.4;
+            if(currentUnit === 'cm') return 2.54;
+            if(currentUnit === 'px') return 300;
+            return 1; // inches
+        };
+
+        function convertFromInches(val) { return parseFloat((val * getUnitMult()).toFixed(4)); }
+        function convertToInches(val) { return parseFloat((val / getUnitMult()).toFixed(4)); }
+
+        // --- STREAMING_CHUNK:Zoom & Layout ---
+        function fitToScreen() {
+            const pagePxW = PAGE_W_IN * CSS_DPI;
+            const containerW = window.innerWidth - 320; // minus sidebar
+            if(containerW < pagePxW) {
+                zoom = (containerW - 80) / pagePxW;
+            } else {
+                zoom = 1.0;
+            }
+            if(zoom < 0.2) zoom = 0.2;
+            applyZoom();
+        }
+
+        function zoomIn() { zoom = Math.min(zoom + 0.1, 3.0); applyZoom(); }
+        function zoomOut() { zoom = Math.max(zoom - 0.1, 0.2); applyZoom(); }
+
+        function applyZoom() {
+            ui.wrapper.style.transform = `scale(${zoom})`;
+            // Fix container height based on scaled children
+            let totalHeight = 0;
+            const children = Array.from(ui.wrapper.children);
+            if(children.length > 0) {
+                const childHeight = children[0].offsetHeight;
+                const gap = 40; // 10 tailwind spacing
+                totalHeight = (childHeight * children.length) + (gap * (children.length - 1));
+            }
+            ui.wrapper.style.height = `${totalHeight}px`;
+            
+            ui.zoomLabel.innerText = `${Math.round(zoom * 100)}%`;
+            updatePageIndicator();
+        }
+
+        function navigateToPage(e) {
+            const pages = document.querySelectorAll('.pdf-page');
+            let targetPage = parseInt(e.target.value);
+            if (isNaN(targetPage) || targetPage < 1) targetPage = 1;
+            if (targetPage > pages.length) targetPage = pages.length;
+            
+            e.target.value = targetPage;
+            
+            if (pages.length > 0 && targetPage >= 1) {
+                const targetEl = pages[targetPage - 1];
+                const scrollRect = ui.scrollArea.getBoundingClientRect();
+                const elRect = targetEl.getBoundingClientRect();
+                const scrollTop = ui.scrollArea.scrollTop + (elRect.top - scrollRect.top) - 40;
+                ui.scrollArea.scrollTo({ top: scrollTop, behavior: 'smooth' });
+            }
+        }
+
+        function updatePageIndicator() {
+            const pages = document.querySelectorAll('.pdf-page');
+            if (pages.length === 0) {
+                if (document.activeElement !== ui.pageInput) ui.pageInput.value = 0;
+                ui.pageTotal.innerText = 0;
+                return;
+            }
+            
+            ui.pageTotal.innerText = pages.length;
+            let currentPage = 1;
+            let minDistance = Infinity;
+            // Get center of scroll area
+            const scrollRect = ui.scrollArea.getBoundingClientRect();
+            const viewportCenter = scrollRect.top + (scrollRect.height / 2);
+            
+            pages.forEach((page, index) => {
+                const rect = page.getBoundingClientRect();
+                const pageCenter = rect.top + (rect.height / 2);
+                const distance = Math.abs(pageCenter - viewportCenter);
+                
+                if (distance < minDistance) {
+                    minDistance = distance;
+                    currentPage = index + 1;
+                }
+            });
+            
+            if (document.activeElement !== ui.pageInput) {
+                ui.pageInput.value = currentPage;
+            }
+        }
+
+        function setPreviewSide(side) {
+            previewSide = side;
+            document.getElementById('btn-view-front').className = side === 'front' ? 'px-4 py-1.5 rounded-xl text-sm font-bold bg-blue-600 text-white shadow-sm transition' : 'px-4 py-1.5 rounded-xl text-sm font-bold text-slate-500 hover:bg-slate-100 transition';
+            document.getElementById('btn-view-back').className = side === 'back' ? 'px-4 py-1.5 rounded-xl text-sm font-bold bg-blue-600 text-white shadow-sm transition' : 'px-4 py-1.5 rounded-xl text-sm font-bold text-slate-500 hover:bg-slate-100 transition';
+            updatePreview();
+        }
+
+        // --- STREAMING_CHUNK:Image Analysis (Auto config) ---
+        function analyzeImage(imgElement, callback) {
+            const canvas = document.createElement('canvas');
+            const ctx = canvas.getContext('2d');
+            canvas.width = imgElement.naturalWidth;
+            canvas.height = imgElement.naturalHeight;
+            ctx.drawImage(imgElement, 0, 0);
+
+            // Determine dimensions (default to 2.5 inch width)
+            const aspect = canvas.height / canvas.width;
+            let w = 2.5;
+            let h = parseFloat((w * aspect).toFixed(4));
+
+            // Sample edge color (top-left pixel)
+            let hexColor = '#000000';
+            try {
+                const p = ctx.getImageData(0, 0, 1, 1).data;
+                hexColor = "#" + ("000000" + rgbToHex(p[0], p[1], p[2])).slice(-6);
+            } catch(e) { console.warn("Canvas taint, color default black"); }
+
+            callback({w, h, color: hexColor});
+        }
+        function rgbToHex(r, g, b) { return ((r << 16) | (g << 8) | b).toString(16); }
+
+        // --- STREAMING_CHUNK:File Handling ---
+        function createGroup(name) {
+            const id = 'grp_' + generateId();
+            groups[id] = {
+                id: id,
+                name: name,
+                images: [],
+                config: { w: 2.5, h: 3.5, s: 0.0, color: '#000000', backColor: '#000000' },
+                backImage: null
+            };
+            return id;
+        }
+
+        async function processFiles(files, parentGroupId = null) {
+            if(!files || files.length === 0) return;
+            
+            // Sample Project Name if it's currently Untitled
+            const projNameInput = document.getElementById('project-name');
+            if (projNameInput.value === 'Untitled Project' && files.length > 0) {
+                let sampleName = files[0].webkitRelativePath ? files[0].webkitRelativePath.split('/')[0] : files[0].name.split('.')[0];
+                if (sampleName) projNameInput.value = sampleName;
+            }
+
+            // If no parent group, create a generic one or use file name for single
+            let targetGroup = parentGroupId;
+            
+            for(let i=0; i<files.length; i++) {
+                const file = files[i];
+                if(!file.type.startsWith('image/')) continue;
+                
+                if(!targetGroup) {
+                    targetGroup = createGroup(files.length === 1 ? file.name.split('.')[0] : 'Uploaded Set');
+                }
+                
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const src = e.target.result;
+                    const imgObj = { id: generateId(), file: file, src: src };
+                    
+                    // If this is the very first image in a new group, analyze it
+                    if(groups[targetGroup].images.length === 0) {
+                        const img = new Image();
+                        img.onload = () => {
+                            analyzeImage(img, (data) => {
+                                groups[targetGroup].config.w = data.w;
+                                groups[targetGroup].config.h = data.h;
+                                groups[targetGroup].config.color = data.color;
+                                groups[targetGroup].config.backColor = data.color;
+                                groups[targetGroup].images.push(imgObj);
+                                renderSidebar();
+                                updatePreview();
+                            });
+                        };
+                        img.src = src;
+                    } else {
+                        groups[targetGroup].images.push(imgObj);
+                        renderSidebar();
+                        updatePreview();
+                    }
+                };
+                reader.readAsDataURL(file);
+            }
+        }
+
+        function handleFileInput(e) { processFiles(e.target.files); e.target.value = ''; }
+        function handleFolderInput(e) {
+            const files = Array.from(e.target.files);
+            if(files.length === 0) return;
+            const folderName = files[0].webkitRelativePath.split('/')[0] || 'Folder';
+            const groupId = createGroup(folderName);
+            processFiles(files, groupId);
+            e.target.value = '';
+        }
+
+        // Drag and Drop Logic with webkitGetAsEntry
+        function setupDragAndDrop() {
+            const overlay = document.getElementById('drag-overlay');
+            let dragCounter = 0;
+
+            document.body.addEventListener('dragenter', (e) => {
+                e.preventDefault();
+                dragCounter++;
+                if (dragCounter === 1) overlay.classList.replace('hidden', 'flex');
+            });
+            document.body.addEventListener('dragleave', (e) => {
+                e.preventDefault();
+                dragCounter--;
+                if (dragCounter === 0) overlay.classList.replace('flex', 'hidden');
+            });
+            document.body.addEventListener('dragover', (e) => e.preventDefault());
+            document.body.addEventListener('drop', async (e) => {
+                e.preventDefault();
+                dragCounter = 0;
+                overlay.classList.replace('flex', 'hidden');
+                
+                if(!e.dataTransfer || !e.dataTransfer.items) return;
+                
+                for (let i = 0; i < e.dataTransfer.items.length; i++) {
+                    const item = e.dataTransfer.items[i];
+                    if (item.kind !== 'file') continue;
+                    
+                    const entry = item.webkitGetAsEntry();
+                    if (entry) {
+                        if (entry.isDirectory) {
+                            const groupId = createGroup(entry.name);
+                            readDirectory(entry, groupId);
+                        } else {
+                            item.getAsFile() && processFiles([item.getAsFile()]);
+                        }
+                    }
+                }
+            });
+        }
+
+        function readDirectory(directoryEntry, groupId) {
+            const reader = directoryEntry.createReader();
+            reader.readEntries((entries) => {
+                entries.forEach((entry) => {
+                    if (entry.isFile) {
+                        entry.file(file => processFiles([file], groupId));
+                    } else if (entry.isDirectory) {
+                        // Create subgroup or merge into parent
+                        readDirectory(entry, groupId);
+                    }
+                });
+            });
+        }
+
+        // --- STREAMING_CHUNK:Sidebar Rendering ---
+        function renderSidebar() {
+            ui.globalMargin.value = convertFromInches(globalConfig.margin);
+            ui.globalBleed.value = convertFromInches(globalConfig.bleedExtent);
+            
+            ui.groupsContainer.innerHTML = '';
+            const keys = Object.keys(groups);
+            
+            if(keys.length === 0) {
+                ui.groupsContainer.innerHTML = `<div class="text-center text-slate-400 text-sm font-medium mt-10 px-4">Drag and drop images or folders to begin.</div>`;
+                return;
+            }
+
+            keys.forEach(key => {
+                const grp = groups[key];
+                if(grp.images.length === 0) { delete groups[key]; return; }
+
+                const thumbSrc = grp.images[0].src;
+                const tooltipIcon = (title, text) => `<svg onclick="showInfoModal('${title}', '${text}')" xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="inline-block ml-1 text-slate-400 hover:text-slate-600 cursor-help shrink-0"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4"></path><path d="M12 8h.01"></path></svg>`;
+                
+                const div = document.createElement('div');
+                div.className = 'bg-white border border-slate-200 rounded-lg shadow-sm overflow-hidden flex flex-col group/item transition hover:border-blue-300';
+                
+                // Header (Clickable for Modal)
+                div.innerHTML = `
+                    <div class="flex items-center gap-2 p-2 bg-slate-50 border-b border-slate-100 cursor-pointer hover:bg-slate-100 transition" onclick="openFolderModal('${key}')">
+                        <div class="w-8 h-8 rounded border border-slate-200 bg-white overflow-hidden shrink-0 flex items-center justify-center bg-[url('${thumbSrc}')] bg-cover bg-center"></div>
+                        <div class="flex-1 overflow-hidden flex flex-col justify-center">
+                            <input type="text" value="${grp.name}" onclick="event.stopPropagation()" onchange="updateGroupName('${key}', this.value)" class="text-xs font-bold text-slate-800 bg-transparent border-none p-0 h-4 focus:ring-0 w-full truncate mb-0.5 hover:bg-white focus:bg-white focus:outline-blue-500 rounded px-1 transition-colors">
+                            <p class="text-[10px] font-medium text-slate-500 px-1 leading-none">${grp.images.length} card${grp.images.length>1?'s':''}</p>
+                        </div>
+                        <button onclick="event.stopPropagation(); deleteGroup('${key}')" class="w-7 h-7 flex items-center justify-center text-slate-400 hover:text-red-500 hover:bg-red-50 rounded transition opacity-0 group-hover/item:opacity-100 z-10 shrink-0">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                        </button>
+                    </div>
+                    
+                    <div class="p-2 flex flex-col gap-2">
+                        <div class="grid grid-cols-3 gap-2 text-[10px]">
+                            <div>
+                                <label class="flex items-center font-bold text-slate-500 mb-0.5 text-[9px]">W ${tooltipIcon('Width', 'Width of the card.')}</label>
+                                <input type="number" step="0.01" value="${convertFromInches(grp.config.w)}" onchange="updateGroupConf('${key}', 'w', this.value)" class="w-full border border-slate-200 rounded px-1.5 py-1 focus:outline-none focus:border-blue-500">
+                            </div>
+                            <div>
+                                <label class="flex items-center font-bold text-slate-500 mb-0.5 text-[9px]">H ${tooltipIcon('Height', 'Height of the card.')}</label>
+                                <input type="number" step="0.01" value="${convertFromInches(grp.config.h)}" onchange="updateGroupConf('${key}', 'h', this.value)" class="w-full border border-slate-200 rounded px-1.5 py-1 focus:outline-none focus:border-blue-500">
+                            </div>
+                            <div>
+                                <label class="flex items-center font-bold text-slate-500 mb-0.5 text-[9px]">SPC ${tooltipIcon('Spacing', 'Spacing (gap) between cards on the page.')}</label>
+                                <input type="number" step="0.01" value="${convertFromInches(grp.config.s)}" onchange="updateGroupConf('${key}', 's', this.value)" class="w-full border border-slate-200 rounded px-1.5 py-1 focus:outline-none focus:border-blue-500">
+                            </div>
+                        </div>
+                        
+                        <div class="grid grid-cols-2 gap-2 mt-2 border-t border-slate-100 pt-2">
+                            <!-- Front Settings -->
+                            <div class="flex flex-col">
+                                <label class="flex items-center font-bold text-slate-500 mb-1.5 text-[9px] uppercase">
+                                    Front Design
+                                    ${tooltipIcon('Front Design', 'The front face of your cards and its surrounding bleed color.')}
+                                </label>
+                                <div class="flex gap-2 items-start">
+                                    <div class="w-10 h-12 rounded border border-slate-200 bg-[url('${thumbSrc}')] bg-cover bg-center bg-slate-50 shrink-0 shadow-sm" title="Front Thumbnail"></div>
+                                    <div class="flex flex-col flex-1">
+                                        <label class="text-[8px] font-bold text-slate-400 mb-1 uppercase">Bleed Color</label>
+                                        <input type="color" value="${grp.config.color}" onchange="updateGroupConf('${key}', 'color', this.value)" class="w-full h-7 rounded cursor-pointer border border-slate-200 p-0">
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <!-- Back Settings -->
+                            <div class="flex flex-col">
+                                <label class="flex items-center font-bold text-slate-500 mb-1.5 text-[9px] uppercase">
+                                    Card Backing
+                                    ${tooltipIcon('Card Backing', 'Upload a back image and set its surrounding bleed color.')}
+                                </label>
+                                <div class="flex gap-2 items-start">
+                                    <div class="w-10 h-12 rounded border border-slate-200 border-dashed bg-slate-50 flex flex-col items-center justify-center cursor-pointer hover:bg-blue-50 overflow-hidden relative group/back transition-colors shrink-0 shadow-sm" onclick="document.getElementById('back-input-${key}').click()" title="Click to upload back image">
+                                        ${grp.backImage ? `<img src="${grp.backImage}" class="w-full h-full object-cover">` : `<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-slate-400 mb-0.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg><span class="text-[6px] font-bold text-slate-400">UPLOAD</span>`}
+                                        ${grp.backImage ? `<div class="absolute inset-0 bg-black/60 hidden group-hover/back:flex flex-col items-center justify-center text-white text-[7px] font-bold tracking-wide">EDIT</div>` : ''}
+                                    </div>
+                                    <div class="flex flex-col flex-1">
+                                        <label class="text-[8px] font-bold text-slate-400 mb-1 uppercase">Bleed Color</label>
+                                        <input type="color" value="${grp.config.backColor}" onchange="updateGroupConf('${key}', 'backColor', this.value)" class="w-full h-7 rounded cursor-pointer border border-slate-200 p-0">
+                                    </div>
+                                    <input type="file" id="back-input-${key}" accept="image/*" class="hidden" onchange="handleBackImage(event, '${key}')">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                ui.groupsContainer.appendChild(div);
+            });
+        }
+
+        function updateGroupName(id, newName) {
+            if(groups[id]) {
+                groups[id].name = newName;
+                updatePreview(); // So the preview re-renders if needed, though name doesn't affect preview right now
+            }
+        }
+
+        function updateGroupConf(id, field, val) {
+            if(field === 'color' || field === 'backColor') groups[id].config[field] = val;
+            else groups[id].config[field] = convertToInches(parseFloat(val));
+            updatePreview();
+        }
+        function deleteGroup(id) { delete groups[id]; renderSidebar(); updatePreview(); }
+        
+        function handleBackImage(e, id) {
+            const file = e.target.files[0];
+            if(!file) return;
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                groups[id].backImage = ev.target.result;
+                renderSidebar();
+                if(previewSide === 'back') updatePreview();
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // --- STREAMING_CHUNK:Folder Modal Logic ---
+        function openFolderModal(id) {
+            activeFolderId = id;
+            const grp = groups[id];
+            document.getElementById('folder-modal-title').innerText = grp.name;
+            document.getElementById('folder-modal-count').innerText = `${grp.images.length} images`;
+            
+            const grid = document.getElementById('folder-grid');
+            grid.innerHTML = '';
+            
+            grp.images.forEach((img, idx) => {
+                const div = document.createElement('div');
+                div.className = 'aspect-[2.5/3.5] bg-white border border-slate-200 rounded-lg shadow-sm relative group overflow-hidden flex items-center justify-center';
+                div.innerHTML = `
+                    <img src="${img.src}" class="w-full h-full object-contain p-1">
+                    <div class="absolute inset-0 bg-slate-900/60 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center gap-2 z-10">
+                        <button type="button" onclick="window.extractCard('${img.id}')" class="px-3 py-1 bg-white text-slate-800 text-xs font-bold rounded-md hover:bg-slate-200 w-20 z-20 cursor-pointer shadow-sm pointer-events-auto">Extract</button>
+                        <button type="button" onclick="window.deleteCard('${img.id}')" class="px-3 py-1 bg-red-500 text-white text-xs font-bold rounded-md hover:bg-red-600 w-20 z-20 cursor-pointer shadow-sm pointer-events-auto">Delete</button>
+                    </div>
+                    <div class="absolute top-1 left-1 bg-black/50 text-white text-[10px] px-1.5 rounded z-10">${idx + 1}</div>
+                `;
+                grid.appendChild(div);
+            });
+            
+            ui.modalFolder.classList.remove('hidden');
+            setTimeout(() => {
+                ui.modalFolderContent.classList.remove('scale-95', 'opacity-0');
+                ui.modalFolderContent.classList.add('scale-100', 'opacity-100');
+            }, 10);
+        }
+
+        function closeFolderModal() {
+            ui.modalFolderContent.classList.remove('scale-100', 'opacity-100');
+            ui.modalFolderContent.classList.add('scale-95', 'opacity-0');
+            setTimeout(() => ui.modalFolder.classList.add('hidden'), 200);
+            activeFolderId = null;
+        }
+
+        let pendingExtractImgId = null;
+
+        window.extractCard = function(imgId) {
+            pendingExtractImgId = imgId;
+            const grp = groups[activeFolderId];
+            
+            document.getElementById('extract-new-name').value = `Extracted - ${grp.name}`;
+            
+            const sel = document.getElementById('extract-existing-sel');
+            sel.innerHTML = '';
+            Object.keys(groups).forEach(k => {
+                if (k !== activeFolderId) { 
+                    const opt = document.createElement('option');
+                    opt.value = k;
+                    opt.innerText = groups[k].name;
+                    sel.appendChild(opt);
+                }
+            });
+
+            document.querySelector('input[name="extract_target"][value="new"]').checked = true;
+            document.getElementById('extract-new-name').disabled = false;
+            document.getElementById('extract-existing-sel').disabled = true;
+
+            if(sel.options.length === 0) {
+                document.querySelector('input[name="extract_target"][value="existing"]').disabled = true;
+            } else {
+                document.querySelector('input[name="extract_target"][value="existing"]').disabled = false;
+            }
+
+            const modal = document.getElementById('modal-extract');
+            const content = document.getElementById('modal-extract-content');
+            modal.classList.remove('hidden');
+            setTimeout(() => {
+                content.classList.remove('scale-95', 'opacity-0');
+                content.classList.add('scale-100', 'opacity-100');
+            }, 10);
+        };
+
+        window.closeExtractModal = function() {
+            const modal = document.getElementById('modal-extract');
+            const content = document.getElementById('modal-extract-content');
+            content.classList.remove('scale-100', 'opacity-100');
+            content.classList.add('scale-95', 'opacity-0');
+            setTimeout(() => modal.classList.add('hidden'), 200);
+            pendingExtractImgId = null;
+        };
+
+        window.confirmExtract = function() {
+            if(!pendingExtractImgId || !activeFolderId) return;
+            
+            const grp = groups[activeFolderId];
+            const imgIndex = grp.images.findIndex(img => img.id === pendingExtractImgId);
+            if(imgIndex === -1) { closeExtractModal(); return; }
+            
+            const isNew = document.querySelector('input[name="extract_target"]:checked').value === 'new';
+            const imgToExtract = grp.images.splice(imgIndex, 1)[0];
+            
+            if (isNew) {
+                const newName = document.getElementById('extract-new-name').value || 'Extracted Image';
+                const newGroupId = createGroup(newName);
+                groups[newGroupId].images.push(imgToExtract);
+                groups[newGroupId].config = JSON.parse(JSON.stringify(grp.config));
+                groups[newGroupId].backImage = grp.backImage;
+            } else {
+                const targetId = document.getElementById('extract-existing-sel').value;
+                if (groups[targetId]) {
+                    groups[targetId].images.push(imgToExtract);
+                } else {
+                    const newGroupId = createGroup('Extracted Image');
+                    groups[newGroupId].images.push(imgToExtract);
+                }
+            }
+            
+            if(grp.images.length === 0) {
+                delete groups[activeFolderId];
+                closeFolderModal();
+            } else {
+                openFolderModal(activeFolderId);
+            }
+            renderSidebar();
+            updatePreview();
+            closeExtractModal();
+        };
+
+        window.deleteCard = function(imgId) {
+            const grp = groups[activeFolderId];
+            grp.images = grp.images.filter(img => img.id !== imgId);
+            
+            if(grp.images.length === 0) {
+                delete groups[activeFolderId];
+                closeFolderModal();
+            } else {
+                openFolderModal(activeFolderId);
+            }
+            renderSidebar();
+            updatePreview();
+        };
+
+        function handleFolderAddImages(e) {
+            if(!activeFolderId) return;
+            const files = Array.from(e.target.files);
+            
+            let loaded = 0;
+            files.forEach(file => {
+                if(!file.type.startsWith('image/')) return;
+                const reader = new FileReader();
+                reader.onload = (ev) => {
+                    groups[activeFolderId].images.push({ id: generateId(), file: file, src: ev.target.result });
+                    loaded++;
+                    if(loaded === files.length) {
+                        openFolderModal(activeFolderId);
+                        renderSidebar();
+                        updatePreview();
+                    }
+                };
+                reader.readAsDataURL(file);
+            });
+            e.target.value = '';
+        }
+
+        // --- STREAMING_CHUNK:Preview Generator Engine ---
+        function updatePreview() {
+            ui.wrapper.innerHTML = ''; // clear
+            
+            const groupKeys = Object.keys(groups);
+            let hasImages = false;
+            groupKeys.forEach(k => { if(groups[k].images.length > 0) hasImages = true; });
+
+            const pageW_px = PAGE_W_IN * CSS_DPI;
+            const pageH_px = PAGE_H_IN * CSS_DPI;
+            
+            if(!hasImages) {
+                const canvas = document.createElement('canvas');
+                canvas.width = pageW_px; canvas.height = pageH_px;
+                canvas.className = 'pdf-page block bg-white shadow-2xl border border-slate-200 pointer-events-none';
+                ui.wrapper.appendChild(canvas);
+                setTimeout(() => { applyZoom(); }, 50);
+                return;
+            }
+
+            const margin_px = parseFloat(globalConfig.margin) * CSS_DPI;
+            const bleed_px = parseFloat(globalConfig.bleedExtent) * CSS_DPI;
+
+            for (const groupId of groupKeys) {
+                const grp = groups[groupId];
+                if(grp.images.length === 0) continue;
+
+                const cardW_px = parseFloat(grp.config.w) * CSS_DPI;
+                const cardH_px = parseFloat(grp.config.h) * CSS_DPI;
+                const spacing_px = parseFloat(grp.config.s) * CSS_DPI;
+                
+                let cols = Math.floor((pageW_px - margin_px * 2 + spacing_px) / (cardW_px + spacing_px));
+                let rows = Math.floor((pageH_px - margin_px * 2 + spacing_px) / (cardH_px + spacing_px));
+                if (cols <= 0) cols = 1;
+                if (rows <= 0) rows = 1;
+
+                const cardsPerPage = cols * rows;
+                const totalGridW = cols * cardW_px + (cols - 1) * spacing_px;
+                const totalGridH = rows * cardH_px + (rows - 1) * spacing_px;
+                
+                const startX = (pageW_px - totalGridW) / 2;
+                const startY = (pageH_px - totalGridH) / 2;
+
+                const totalPages = Math.ceil(grp.images.length / cardsPerPage);
+
+                for (let p = 0; p < totalPages; p++) {
+                    const canvas = document.createElement('canvas');
+                    canvas.width = pageW_px;
+                    canvas.height = pageH_px;
+                    canvas.className = 'pdf-page block bg-white shadow-2xl border border-slate-200 pointer-events-none shrink-0';
+                    ui.wrapper.appendChild(canvas);
+                    
+                    const ctx = canvas.getContext('2d');
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillRect(0, 0, pageW_px, pageH_px);
+
+                    const startIdx = p * cardsPerPage;
+                    const endIdx = Math.min(startIdx + cardsPerPage, grp.images.length);
+                    const cardsOnThisPage = endIdx - startIdx;
+
+                    // 1. Draw Full-Page Guidelines
+                    ctx.strokeStyle = '#000000';
+                    ctx.lineWidth = 1;
+                    
+                    // Horizontal lines
+                    for(let r = 0; r <= rows; r++) {
+                        let y = startY + r * (cardH_px + spacing_px);
+                        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(pageW_px, y); ctx.stroke();
+                        if (spacing_px > 0 && r < rows) {
+                            let y2 = y - spacing_px;
+                            // only draw if within bounds
+                            ctx.beginPath(); ctx.moveTo(0, y2); ctx.lineTo(pageW_px, y2); ctx.stroke();
+                        }
+                    }
+                    // Vertical lines
+                    for(let c = 0; c <= cols; c++) {
+                        let x = startX + c * (cardW_px + spacing_px);
+                        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, pageH_px); ctx.stroke();
+                        if(spacing_px > 0 && c < cols) {
+                            let x2 = x - spacing_px;
+                            ctx.beginPath(); ctx.moveTo(x2, 0); ctx.lineTo(x2, pageH_px); ctx.stroke();
+                        }
+                    }
+
+                    // 2. Draw Bleed Buffer (Ink Saving - Only where cards exist)
+                    const bleedColor = previewSide === 'front' ? grp.config.color : grp.config.backColor;
+                    ctx.fillStyle = bleedColor;
+                    
+                    for (let i = 0; i < cardsOnThisPage; i++) {
+                        let r = Math.floor(i / cols);
+                        let c = i % cols;
+                        if(previewSide === 'back') c = (cols - 1) - c; // Mirror for back
+                        
+                        let x = startX + c * (cardW_px + spacing_px);
+                        let y = startY + r * (cardH_px + spacing_px);
+                        ctx.fillRect(x - bleed_px, y - bleed_px, cardW_px + bleed_px*2, cardH_px + bleed_px*2);
+                    }
+
+                    // 3. Draw Images
+                    for (let i = 0; i < cardsOnThisPage; i++) {
+                        let globalIdx = startIdx + i;
+                        let r = Math.floor(i / cols);
+                        let c = i % cols;
+                        if(previewSide === 'back') c = (cols - 1) - c;
+                        
+                        let x = startX + c * (cardW_px + spacing_px);
+                        let y = startY + r * (cardH_px + spacing_px);
+                        
+                        let imgSrc = previewSide === 'front' ? grp.images[globalIdx].src : (grp.backImage || `data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect width="100%" height="100%" fill="%23f1f5f9"/></svg>`);
+                        
+                        let img = new Image();
+                        img.onload = () => { ctx.drawImage(img, x, y, cardW_px, cardH_px); };
+                        img.src = imgSrc;
+                    }
+                }
+            }
+            
+            setTimeout(() => { applyZoom(); }, 50);
+        }
+
+        // --- STREAMING_CHUNK:PDF Export Engine ---
+        function openExportModal() {
+            // Auto-sample filename from the project name
+            const projectNameInput = document.getElementById('project-name').value.trim();
+            const exportFilenameInput = document.getElementById('export-filename');
+            
+            if (projectNameInput && projectNameInput !== 'Untitled Project') {
+                exportFilenameInput.value = projectNameInput;
+            } else {
+                exportFilenameInput.value = 'MyCardDeck';
+            }
+
+            ui.modalExport.classList.remove('hidden');
+            setTimeout(() => {
+                ui.modalExportContent.classList.remove('scale-95', 'opacity-0');
+                ui.modalExportContent.classList.add('scale-100', 'opacity-100');
+            }, 10);
+        }
+
+        function closeExportModal() {
+            ui.modalExportContent.classList.remove('scale-100', 'opacity-100');
+            ui.modalExportContent.classList.add('scale-95', 'opacity-0');
+            setTimeout(() => ui.modalExport.classList.add('hidden'), 200);
+        }
+
+        async function generatePDFs() {
+            const filename = document.getElementById('export-filename').value || 'CardDeck';
+            const doFront = document.getElementById('export-front').checked;
+            const doBack = document.getElementById('export-back').checked;
+            
+            if(!doFront && !doBack) { alert("Please select at least one export option."); return; }
+            
+            const btn = document.getElementById('btn-confirm-export');
+            btn.innerText = "Generating...";
+            btn.disabled = true;
+
+            const margin_in = parseFloat(globalConfig.margin);
+            const bleed_in = parseFloat(globalConfig.bleedExtent);
+            const groupKeys = Object.keys(groups);
+
+            // Function to generate a PDF for a specific side
+            const createPdfForSide = async (side) => {
+                const doc = new jspdf.jsPDF({ unit: 'in', format: [PAGE_W_IN, PAGE_H_IN] });
+                let pageCount = 0;
+
+                for (const groupId of groupKeys) {
+                    const grp = groups[groupId];
+                    if(grp.images.length === 0) continue;
+
+                    const w_in = parseFloat(grp.config.w);
+                    const h_in = parseFloat(grp.config.h);
+                    const s_in = parseFloat(grp.config.s);
+
+                    let cols = Math.floor((PAGE_W_IN - margin_in * 2 + s_in) / (w_in + s_in));
+                    let rows = Math.floor((PAGE_H_IN - margin_in * 2 + s_in) / (h_in + s_in));
+                    if (cols <= 0) cols = 1;
+                    if (rows <= 0) rows = 1;
+
+                    const cardsPerPage = cols * rows;
+                    const totalGridW = cols * w_in + (cols - 1) * s_in;
+                    const totalGridH = rows * h_in + (rows - 1) * s_in;
+                    
+                    const startX = (PAGE_W_IN - totalGridW) / 2;
+                    const startY = (PAGE_H_IN - totalGridH) / 2;
+
+                    const totalPages = Math.ceil(grp.images.length / cardsPerPage);
+
+                    for (let p = 0; p < totalPages; p++) {
+                        if (pageCount > 0) doc.addPage();
+                        pageCount++;
+
+                        const startIdx = p * cardsPerPage;
+                        const endIdx = Math.min(startIdx + cardsPerPage, grp.images.length);
+                        const cardsOnThisPage = endIdx - startIdx;
+
+                        // 1. Guidelines
+                        doc.setDrawColor(0, 0, 0);
+                        doc.setLineWidth(0.005);
+                        for(let r = 0; r <= rows; r++) {
+                            let y = startY + r * (h_in + s_in);
+                            doc.line(0, y, PAGE_W_IN, y);
+                            if (s_in > 0 && r < rows) {
+                                let y2 = y - s_in;
+                                doc.line(0, y2, PAGE_W_IN, y2);
+                            }
+                        }
+                        for(let c = 0; c <= cols; c++) {
+                            let x = startX + c * (w_in + s_in);
+                            doc.line(x, 0, x, PAGE_H_IN);
+                            if(s_in > 0 && c < cols) {
+                                let x2 = x - s_in;
+                                doc.line(x2, 0, x2, PAGE_H_IN);
+                            }
+                        }
+
+                        // 2. Bleed
+                        const bleedColor = side === 'front' ? grp.config.color : grp.config.backColor;
+                        doc.setFillColor(bleedColor);
+                        for (let i = 0; i < cardsOnThisPage; i++) {
+                            let r = Math.floor(i / cols);
+                            let c = i % cols;
+                            if(side === 'back') c = (cols - 1) - c; // Mirror
+                            
+                            let x = startX + c * (w_in + s_in);
+                            let y = startY + r * (h_in + s_in);
+                            doc.rect(x - bleed_in, y - bleed_in, w_in + bleed_in*2, h_in + bleed_in*2, 'F');
+                        }
+
+                        // 3. Images
+                        for (let i = 0; i < cardsOnThisPage; i++) {
+                            let globalIdx = startIdx + i;
+                            let r = Math.floor(i / cols);
+                            let c = i % cols;
+                            if(side === 'back') c = (cols - 1) - c;
+                            
+                            let x = startX + c * (w_in + s_in);
+                            let y = startY + r * (h_in + s_in);
+                            
+                            let imgSrc = side === 'front' ? grp.images[globalIdx].src : grp.backImage;
+                            
+                            if (imgSrc) {
+                                try {
+                                    doc.addImage(imgSrc, 'JPEG', x, y, w_in, h_in, undefined, 'FAST');
+                                } catch(e) {
+                                    // Fallback for non-jpeg or svg
+                                    doc.addImage(imgSrc, 'PNG', x, y, w_in, h_in, undefined, 'FAST');
+                                }
+                            } else {
+                                // Draw placeholder back if empty
+                                doc.setFillColor('#f1f5f9');
+                                doc.rect(x, y, w_in, h_in, 'F');
+                            }
+                        }
+                    }
+                }
+                return doc;
+            };
+
+            // Process Exports
+            try {
+                if(doFront) {
+                    const frontDoc = await createPdfForSide('front');
+                    frontDoc.save(`${filename}_Fronts.pdf`);
+                }
+                if(doBack) {
+                    const backDoc = await createPdfForSide('back');
+                    backDoc.save(`${filename}_Backs.pdf`);
+                }
+                showToast("Export Complete!");
+            } catch (err) {
+                console.error(err);
+                alert("Error generating PDF: " + err.message);
+            }
+
+            btn.innerText = "Generate PDFs";
+            btn.disabled = false;
+            closeExportModal();
+        }
+
+        // --- STREAMING_CHUNK:Save & Load Projects ---
+        function saveProject() {
+            const projectName = document.getElementById('project-name').value.trim() || "PNPMakerProject";
+            // Stringify state
+            const data = JSON.stringify({ groups, globalConfig, projectName });
+            const blob = new Blob([data], { type: "application/json" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `${projectName}.pnp`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast("Project Saved!");
+        }
+
+        function loadProject(e) {
+            const file = e.target.files[0];
+            if(!file) return;
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                try {
+                    const parsed = JSON.parse(ev.target.result);
+                    groups = parsed.groups || {};
+                    globalConfig = parsed.globalConfig || { margin: 0.25, bleedExtent: 0.125 };
+                    
+                    // Priority: Set project name to the uploaded filename
+                    const filenameWithoutExt = file.name.replace(/\.[^/.]+$/, "");
+                    document.getElementById('project-name').value = filenameWithoutExt;
+                    
+                    renderSidebar();
+                    updatePreview();
+                    showToast("Project Loaded!");
+                } catch(err) {
+                    alert("Invalid project file.");
+                }
+            };
+            reader.readAsText(file);
+            e.target.value = '';
+        }
+    </script>
+</body>
+</html>
